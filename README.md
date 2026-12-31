@@ -1,8 +1,40 @@
-# QuanuX HiveDB Quorum 0.2.0
+<div align="center">
+  <a href="https://quanux.org/HiveDB"><img src="assets/hivedb-hero-terminal.svg" width="100%" alt="QuanuX HiveDB · Quorum replication · Follow one confirmed history across three nodes."></a>
+  <img src="assets/hivedb-pillars-matrix.svg" width="100%" alt="Proposal · Pending · Preserve the input → Agreement · 2 distinct votes · Same native head and term → Confirmation · Resolve by ID · Return a matching receipt">
+  <img src="assets/hivedb-formal-specs.svg" width="100%" alt="HiveDBQuorum · HiveDB::quorum · CMake 3.31+   /   POSIX">
+</div>
+
+<div align="center">
+
+# QuanuX HiveDB · Quorum replication
+
+**What if a writer disappears after proposing a batch?**
+
+[Worked example](#worked-example) · [Install](#rolling-install) · [Build from source](#build-from-source) · [HiveDB core](https://github.com/QuanuX/HiveDB) · [Downloads](https://quanux.org/HiveDB#install)
+
+</div>
+
+A proposed batch can exist on one local disk before the group confirms it. Keep the application’s acknowledgment and read boundary at the last confirmed head while a successor recovers the same command.
+
+## Worked example
+
+Suppose writer A proposes request 42, writes locally and loses its lease. A caught-up successor can campaign, reconcile request 42 and collect fresh votes in its own term. Return success only after `resolve(42)` supplies the matching receipt. If a voting majority is unavailable, the confirmed prefix stops advancing.
+
+## Rolling install
+
+This selection builds **HiveDBQuorum 0.2.0** in the HiveDB rolling distribution. The RC4 bundle pairs the 0.2.0 extensions with the 0.1.0 native SDK. On Linux or macOS, provide CMake 3.31+, a C++26 toolchain and the [prerequisites below](#build-from-source).
+
+```sh
+conda create -n hivedb --override-channels -c QuanuX/label/rolling hivedb
+conda activate hivedb
+hive-plugins install --plugin quorum
+```
+
+The installer includes HiveDB dependencies. Supply external development libraries separately. Use the paths printed by the installer if your prefix or release changes. To select this frozen beta in a fresh environment, use `-c QuanuX/label/beta hivedb=0.2.0rc4` in place of the rolling channel and package above.
 
 HiveDB Quorum is an optional CPU library for a three-node capture group. Each node keeps a native D02 file on its own POSIX volume. A dedicated three-voter etcd cluster orders the inputs, grants a single writer lease and retains each batch for recovery. This trades additional synchronous network and disk work for automated promotion and replay. An embedded capture application can keep using its existing writer.
 
-## Installation
+## Build from source
 
 Build against an installed full 0.1.0 SDK using CMake 3.31+, C++26, libcurl 7.88+, json-c 0.15+ and OpenSSL 3 Crypto. The path to a local etcd 3.5.37 executable is required only for the tests. The runtime uses the [etcd v3 gateway](https://etcd.io/docs/v3.5/dev-guide/api_grpc_gateway/).
 
@@ -47,4 +79,8 @@ This version is for fixed membership and bounded tick captures. Each command hol
 
 The [election test](tests/elections.cpp) races contenders, leaves an expired writer running, distinguishes pending from confirmed results, and exercises rejoin, replacement and conflict rejection. The [loss test](tests/loss.cpp) kills a primary process and one voter, discards the synthetic primary directory, then checks a second voter outage. Both use three isolated etcd processes on one host. Physical power interruption requires additional qualification.
 
-Copyright © 2026 QuanuX. AGPL-3.0-only. QuanuX does not accept outside contributions.
+## Ownership and license
+
+**Copyright © 2026 QuanuX.** QuanuX develops and maintains HiveDB and does not accept outside contributions.
+
+QuanuX licenses this component under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). See [NOTICE](NOTICE) for attribution.
