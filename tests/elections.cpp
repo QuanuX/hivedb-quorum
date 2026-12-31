@@ -1,6 +1,7 @@
 // Copyright (c) 2026 QuanuX
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <algorithm>
+#include <cstdlib>
 #include <fstream>
 #include <future>
 #include <hivedb/quorum.hpp>
@@ -27,13 +28,18 @@ template <class F> void reject(Errc code, F operation) {
   }
   throw std::runtime_error("operation should have failed");
 }
-void run(Path root, Transport primary, Transport second, Transport third) {
+void run(const Path &root, const Transport &primary, const Transport &second,
+         const Transport &third) {
   const Group g{"election", 41, 9, 777, 2};
   auto wrong = primary;
-  wrong.loopback_test_only = false;
+  wrong.ca.clear();
   reject(Errc::invalid_input, [&] { Replica::provision(g, wrong); });
   wrong = primary;
-  wrong.endpoint = "http://192.0.2.1";
+  wrong.endpoint = "https://192.0.2.1";
+  reject(Errc::invalid_input, [&] { Replica::provision(g, wrong); });
+  wrong.endpoint = "http://127.0.0.1:2379";
+  reject(Errc::invalid_input, [&] { Replica::provision(g, wrong); });
+  wrong.loopback_test_only = false;
   reject(Errc::invalid_input, [&] { Replica::provision(g, wrong); });
   Replica::provision(g, primary);
   reject(Errc::conflict, [&] { Replica::provision(g, third); });
@@ -204,12 +210,12 @@ void run(Path root, Transport primary, Transport second, Transport third) {
 }
 } // namespace
 int main(int argc, char **argv) try {
-  if (argc != 8)
+  if (argc != 7 || !std::getenv("HIVEDB_QUORUM_LAB"))
     return 2;
   auto endpoint = [](const char *origin) {
-    return Transport{origin, {}, {}, {}, 2000, true};
+    return Transport{origin, "ca.crt", "client.crt", "client.key", 2000, true};
   };
-  run(argv[1], endpoint(argv[2]), endpoint(argv[3]), endpoint(argv[4]));
+  run(".", endpoint(argv[1]), endpoint(argv[2]), endpoint(argv[3]));
   return 0;
 } catch (const std::exception &e) {
   std::cerr << e.what() << '\n';

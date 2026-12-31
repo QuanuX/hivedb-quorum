@@ -277,21 +277,20 @@ void run(const fs::path &dir, const std::array<Transport, 3> &endpoints,
 } // namespace
 
 int main(int argc, char **argv) try {
-  check(argc == 8, "run via cluster.sh");
+  check(argc == 7, "run via cluster.sh");
   const auto lab = std::getenv("HIVEDB_QUORUM_LAB");
-  check(lab && std::string(argv[1]) + ":" + argv[5] + ":" + argv[6] + ":" +
-                       argv[7] ==
+  check(lab && fs::current_path().string() + ":" + argv[4] + ":" + argv[5] +
+                       ":" + argv[6] ==
                    lab,
         "test can only stop members of a temporary cluster");
   std::array<Transport, 3> endpoints{};
   std::array<pid_t, 3> members{};
   for (unsigned i = 0; i < 3; ++i) {
-    endpoints[i].endpoint = argv[2 + i];
-    endpoints[i].loopback_test_only = true;
-    endpoints[i].timeout_ms = 2000;
-    members[i] = member(argv[5 + i]);
+    endpoints[i] = Transport{argv[1 + i], "ca.crt", "client.crt", "client.key",
+                             2000, true};
+    members[i] = member(argv[4 + i]);
   }
-  run(argv[1], endpoints, members);
+  run(".", endpoints, members);
   return 0;
 } catch (const std::exception &e) {
   std::cerr << "loss: " << e.what() << '\n';

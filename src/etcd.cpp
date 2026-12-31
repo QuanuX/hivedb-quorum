@@ -28,20 +28,16 @@ void check(bool ok, Errc code) {
   require(ok, code, "unable to confirm etcd gateway response");
 }
 
-// Accept an origin only. Keep test traffic on a numeric loopback address and
-// never forward credentials to a plaintext endpoint, redirect or proxy.
+// Accept an HTTPS origin only. A test binding further restricts the host
+// to numeric loopback and uses the same certificate checks as production.
 std::string origin(const Transport &t) {
   auto path = [](const std::string &p) {
     return !p.empty() && p.find('\0') == std::string::npos;
   };
   input(t.timeout_ms > 0 && t.timeout_ms <= 60000 && t.endpoint.size() <= 512);
-  const bool plain = t.loopback_test_only;
-  const Text scheme = plain ? "http://" : "https://";
+  constexpr Text scheme = "https://";
   input(t.endpoint.starts_with(scheme));
-  if (plain)
-    input(t.ca.empty() && t.cert.empty() && t.key.empty());
-  else
-    input(path(t.ca) && path(t.cert) && path(t.key));
+  input(path(t.ca) && path(t.cert) && path(t.key));
 
   Text url = t.endpoint;
   if (url.ends_with('/'))
@@ -70,7 +66,7 @@ std::string origin(const Transport &t) {
   if (!host.starts_with('['))
     input(host.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrs"
                                  "tuvwxyz0123456789-.") == Text::npos);
-  if (plain)
+  if (t.loopback_test_only)
     input(host == "127.0.0.1" || host == "[::1]");
   return std::string(url);
 }
@@ -204,18 +200,17 @@ struct Etcd::Impl {
     option(CURLOPT_HTTP_VERSION, static_cast<long>(CURL_HTTP_VERSION_1_1));
     option(CURLOPT_PROXY, "");
     option(CURLOPT_FOLLOWLOCATION, 0L);
-    option(CURLOPT_PROTOCOLS_STR, t.loopback_test_only ? "http" : "https");
+    option(CURLOPT_PROTOCOLS_STR, "https");
+    option(CURLOPT_REDIR_PROTOCOLS_STR, "https");
     option(CURLOPT_TIMEOUT_MS, static_cast<long>(t.timeout_ms));
     option(CURLOPT_NOSIGNAL, 1L);
     option(CURLOPT_WRITEFUNCTION, &receive);
-    if (!t.loopback_test_only) {
-      option(CURLOPT_SSL_VERIFYPEER, 1L);
-      option(CURLOPT_SSL_VERIFYHOST, 2L);
-      option(CURLOPT_SSLVERSION, static_cast<long>(CURL_SSLVERSION_TLSv1_2));
-      option(CURLOPT_CAINFO, t.ca.c_str());
-      option(CURLOPT_SSLCERT, t.cert.c_str());
-      option(CURLOPT_SSLKEY, t.key.c_str());
-    }
+    option(CURLOPT_SSL_VERIFYPEER, 1L);
+    option(CURLOPT_SSL_VERIFYHOST, 2L);
+    option(CURLOPT_SSLVERSION, static_cast<long>(CURL_SSLVERSION_TLSv1_2));
+    option(CURLOPT_CAINFO, t.ca.c_str());
+    option(CURLOPT_SSLCERT, t.cert.c_str());
+    option(CURLOPT_SSLKEY, t.key.c_str());
   }
 
   Json post(const char *path, const std::string &payload, Errc code) {

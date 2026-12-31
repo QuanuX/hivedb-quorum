@@ -9,7 +9,7 @@ struct Transport {
   std::string endpoint;
   std::string ca, cert, key;
   unsigned timeout_ms{2000};
-  bool loopback_test_only{};
+  bool loopback_test_only{}; // Restrict mTLS to numeric loopback endpoints.
 };
 struct Group {
   std::string name;

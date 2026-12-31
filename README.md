@@ -36,7 +36,7 @@ HiveDB Quorum is an optional CPU library for a three-node capture group. Each no
 
 ## Build from source
 
-Build against an installed full 0.1.0 SDK using CMake 3.31+, C++26, libcurl 7.88+, json-c 0.15+ and OpenSSL 3 Crypto. The path to a local etcd 3.5.37 executable is required only for the tests. The runtime uses the [etcd v3 gateway](https://etcd.io/docs/v3.5/dev-guide/api_grpc_gateway/).
+Build against an installed full 0.1.0 SDK using CMake 3.31+, C++26, libcurl 7.88+, json-c 0.15+ and OpenSSL 3 Crypto. The local tests use etcd 3.5.37, curl and the OpenSSL command line to provision a temporary certificate authority and exercise mutual TLS on loopback. The runtime uses the [etcd v3 gateway](https://etcd.io/docs/v3.5/dev-guide/api_grpc_gateway/).
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
@@ -50,7 +50,7 @@ Use `find_package(HiveDBQuorum 0.2.0 EXACT CONFIG REQUIRED)` and link `HiveDB::q
 
 ## Deployment contract
 
-Give each node a separate failure domain, an exclusive local file, its own fixed ID from 1 to 3 and access to its local voter. Use a dedicated trusted cluster and unique group name for each capture. Protect client and peer traffic using mutual TLS. Specify an HTTPS origin, CA, client certificate and key paths. Plain HTTP is restricted to numeric loopback with the explicit test flag. Limit network and credential access to trusted dispatchers. The gateway transport has no per-user authorization layer. Anyone with write access to this namespace can change the trusted history. Keep private keys outside both data stores.
+Give each node a separate failure domain, an exclusive local file, its own fixed ID from 1 to 3 and access to its local voter. Use a dedicated trusted cluster and unique group name for each capture. Protect client and peer traffic using mutual TLS. Specify an HTTPS origin, CA, client certificate and key paths. The `loopback_test_only` flag limits an HTTPS endpoint to numeric loopback and keeps certificate verification enabled. Limit network and credential access to trusted dispatchers. The gateway transport has no per-user authorization layer. Anyone with write access to this namespace can change the trusted history. Keep private keys outside both data stores.
 
 Use a fresh namespace and one trusted thread per node. Only the supervisor can call the API. Map client sessions to the elected term on the server. Never accept membership, credentials, a session or an expected head directly from an untrusted caller. Protect all copies of the journal as trading data. Direct file writes, concurrent use of an ID, directory replacement, membership changes and rollback of the voting cluster are outside this contract.
 
